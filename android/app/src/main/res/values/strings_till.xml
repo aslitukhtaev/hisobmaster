@@ -55,6 +55,8 @@
     <string name="till_debt_colon">Qarz:</string>
     <string name="till_short_debt">Qarzga qoladi</string>
     <string name="till_customer">Mijoz</string>
+    <string name="till_receipt_prev_debt">Oldingi qarz</string>
+    <string name="till_receipt_total_debt">Jami qarzi</string>
     <string name="till_customer_required_label">Mijoz (majburiy)</string>
     <string name="till_choose_customer_ph">Mijozni tanlang</string>
     <string name="till_customer_required">Qarzga sotish uchun mijoz kerak</string>

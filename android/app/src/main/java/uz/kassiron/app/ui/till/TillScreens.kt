@@ -847,6 +847,10 @@ private fun ReceiptPaper(r: ReceiptData) {
         Receipts.paymentRows(r).forEach { (type, amount) -> line(Receipts.paymentLabel(context, type), Money.format(amount, false)) }
         if (r.change > 0) line(stringResource(R.string.till_change), Money.format(r.change, false))
         if (r.debt > 0) r.customerName?.let { line(stringResource(R.string.till_customer), it) }
+        if (r.debt > 0 && r.debtAfter != null) {
+            if (r.debtBefore > 0) line(stringResource(R.string.till_receipt_prev_debt), Money.format(r.debtBefore, false))
+            line(stringResource(R.string.till_receipt_total_debt), Money.format(r.debtAfter), bold)
+        }
         if (r.refunded > 0) line(stringResource(R.string.print_refunded), "−" + Money.format(r.refunded, false))
         // Bottom: QR, thanks, the shop's address · phone, cashier.
         Spacer(Modifier.height(12.dp))

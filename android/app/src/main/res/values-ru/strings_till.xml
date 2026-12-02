@@ -55,6 +55,8 @@
     <string name="till_debt_colon">Долг:</string>
     <string name="till_short_debt">Останется в долг</string>
     <string name="till_customer">Клиент</string>
+    <string name="till_receipt_prev_debt">Прежний долг</string>
+    <string name="till_receipt_total_debt">Общий долг</string>
     <string name="till_customer_required_label">Клиент (обязательно)</string>
     <string name="till_choose_customer_ph">Выберите клиента</string>
     <string name="till_customer_required">Для продажи в долг нужен клиент</string>

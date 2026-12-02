@@ -34,6 +34,9 @@ data class ReceiptData(
     /** The shop's receipt logo (top) and QR (bottom): PNG bytes from the website's shop settings, or null. */
     val logo: ByteArray? = null,
     val qr: ByteArray? = null,
+    /** The customer's total debt right after this credit sale, and what they owed before it; null for a sale without debt. */
+    val debtAfter: Double? = null,
+    val debtBefore: Double = 0.0,
 )
 
 data class ReceiptItem(val name: String, val qty: Double, val unitPrice: Double, val subtotal: Double)
@@ -65,6 +68,7 @@ object Receipts {
         val naqdPaid = payments.filter { it.first == "naqd" }.sumOf { it.second }
         val shop = App.kv.shop()
         val refunded = db.scalarDouble("SELECT COALESCE(SUM(total_amount), 0) FROM refunds WHERE sale_id = ?", saleUuid)
+        val debtAfter = debtAfterSale(db, saleUuid, sale.strOrNull("customer_id"))
         return ReceiptData(
             saleUuid = saleUuid,
             shopName = shop.optString("name", ""),
@@ -87,7 +91,30 @@ object Receipts {
             wholesale = sale.strOrNull("price_type") == "wholesale",
             logo = image("receipt_logo"),
             qr = image("receipt_qr"),
+            debtAfter = debtAfter?.first,
+            debtBefore = debtAfter?.second ?: 0.0,
         )
+    }
+
+    /**
+     * The customer's running debt balance right after this sale's debt entry (the same
+     * figure the website's receipt shows, DebtTransaction::balanceAroundSale) and what
+     * they owed before it; null when the sale left no debt.
+     */
+    private fun debtAfterSale(db: Db, saleUuid: String, customerUuid: String?): Pair<Double, Double>? {
+        if (customerUuid == null) return null
+        val entry = db.queryOne(
+            "SELECT rowid AS rid, created_at, amount FROM debt_transactions WHERE sale_id = ? AND type = 'qarz' LIMIT 1",
+            saleUuid,
+        ) ?: return null
+        val after = Money.round2(
+            db.scalarDouble(
+                """SELECT COALESCE(SUM(CASE WHEN type = 'qarz' THEN amount ELSE -amount END), 0) FROM debt_transactions
+                   WHERE customer_id = ? AND (created_at < ? OR (created_at = ? AND rowid <= ?))""",
+                customerUuid, entry.str("created_at"), entry.str("created_at"), entry.dbl("rid").toLong(),
+            )
+        )
+        return after to Money.round2(after - entry.dbl("amount"))
     }
 
     /**
@@ -159,6 +186,10 @@ object Receipts {
         paymentRows(r).forEach { (type, amount) -> pair(paymentLabel(context, type), Money.format(amount, false)) }
         if (r.change > 0) pair(context.getString(R.string.till_change), Money.format(r.change, false))
         if (r.debt > 0) r.customerName?.let { pair(context.getString(R.string.till_customer), it) }
+        if (r.debt > 0 && r.debtAfter != null) {
+            if (r.debtBefore > 0) pair(context.getString(R.string.till_receipt_prev_debt), Money.format(r.debtBefore, false))
+            pair(context.getString(R.string.till_receipt_total_debt), Money.format(r.debtAfter), bold = true)
+        }
         if (r.refunded > 0) pair(context.getString(R.string.print_refunded), "-" + Money.format(r.refunded, false))
         // Bottom: QR, thanks, the shop's address · phone, cashier.
         out += ReceiptLine("")
