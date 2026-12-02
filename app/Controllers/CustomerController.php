@@ -197,6 +197,39 @@ class CustomerController
         redirect("/customers/{$id}");
     }
 
+    /** Writes more debt onto the customer's balance (an old notebook debt, a debt outside a sale). */
+    public function addDebt(Request $request, string $id): void
+    {
+        $shopId = (int) Auth::shopId();
+        $customer = Customer::find((int) $id, $shopId);
+
+        if (!$customer) {
+            flash('error', t('customer_not_found'));
+            redirect('/customers');
+        }
+
+        $amountRaw = $request->input('amount', 0);
+        if (!is_numeric($amountRaw) || !valid_money($amountRaw, false) || (float) $amountRaw <= 0) {
+            flash('error', t('payment_amount_invalid'));
+            redirect("/customers/{$id}");
+        }
+        $amount = round((float) $amountRaw, 2);
+
+        DebtTransaction::record($shopId, (int) $id, null, 'qarz', $amount, (int) Auth::id());
+
+        ActivityLog::record($shopId, (int) Auth::id(), 'debt_added', [
+            'amount' => money($amount),
+            'customer_name' => $customer['full_name'],
+        ]);
+
+        flash('success', t('debt_added', ['amount' => money($amount)]));
+        $limit = $customer['credit_limit'] !== null ? (float) $customer['credit_limit'] : null;
+        if ($limit !== null && DebtTransaction::currentBalance((int) $id) > $limit) {
+            flash('warning', t('debt_added_over_limit'));
+        }
+        redirect("/customers/{$id}");
+    }
+
     public function recordPayment(Request $request, string $id): void
     {
         $shopId = (int) Auth::shopId();

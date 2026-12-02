@@ -30,6 +30,20 @@
 </div>
 <?php endif; ?>
 
+<!-- More debt on top of the balance: an old notebook debt, or one outside a sale. -->
+<div class="card form-card debt-add-card">
+    <h2><?= e(t('add_debt')) ?></h2>
+    <p class="muted" style="margin-bottom:12px;"><?= e(t('add_debt_hint')) ?></p>
+    <form method="post" action="/customers/<?= (int) $customer['id'] ?>/debt" class="stack">
+        <?= csrf_field() ?>
+        <label class="field">
+            <span><?= e(t('amount')) ?></span>
+            <input type="number" name="amount" min="0.01" max="<?= MONEY_MAX ?>" step="0.01" required inputmode="decimal">
+        </label>
+        <button type="submit" class="btn btn-ghost btn-block"><?= e(t('add_debt')) ?></button>
+    </form>
+</div>
+
 <?php
 $creditLimit = $customer['credit_limit'] !== null ? (float) $customer['credit_limit'] : null;
 $creditLimitExceeded = $creditLimit !== null && (float) $balance > $creditLimit;

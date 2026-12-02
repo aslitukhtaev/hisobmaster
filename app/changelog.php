@@ -8,6 +8,11 @@
 
 return [
     [
+        'date' => '2026-12-02',
+        'uz' => "Qarzdorlar: mijoz sahifasida endi «Qarz qo'shish» bor — mijozning hozirgi qarzi ustiga qo'shiladi. Qarzga qilingan sotuv chekida mijozning oldingi qarzi va jami qarzi chiqadi.",
+        'ru' => 'Должники: на странице клиента появилась кнопка «Добавить долг» — сумма прибавляется к текущему долгу. В чеке продажи в долг печатаются прежний и общий долг клиента.',
+    ],
+    [
         'date' => '2026-11-25',
         'uz' => "Mahsulotlarning optom narxi o'zidan-o'zi o'chib qolishi tuzatildi: kompyuter va telefon endi mahsulotdagi faqat o'zgartirilgan maydonlarni yuboradi. Yorliqlar printerda yonboshlab chiqmaydi.",
         'ru' => 'Исправлено: оптовая цена товаров больше не стирается сама — компьютеры и телефоны отправляют только изменённые поля товара. Этикетки больше не печатаются боком.',

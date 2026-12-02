@@ -19,6 +19,7 @@ class ActivityLog
         'sale_created',
         'refund_created',
         'debt_payment_recorded',
+        'debt_added',
         'expense_created',
         'expense_deleted',
         'employee_permissions_updated',

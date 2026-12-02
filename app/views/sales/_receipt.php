@@ -72,6 +72,12 @@ $qrSrc = App\Models\Settings::receiptImage((int) ($shop['id'] ?? 0), 'receipt_qr
         <?php if (!empty($sale['customer_name'])): ?>
             <div class="receipt-line"><span><?= e(t('customer')) ?></span><span><?= e($sale['customer_name']) ?></span></div>
         <?php endif; ?>
+        <?php if (!empty($debtTotals)): ?>
+            <?php if ($debtTotals['before'] > 0): ?>
+                <div class="receipt-line"><span><?= e(t('receipt_previous_debt')) ?></span><span><?= money($debtTotals['before']) ?></span></div>
+            <?php endif; ?>
+            <div class="receipt-total-row"><span><?= e(t('receipt_total_debt')) ?></span><span><?= money($debtTotals['after']) ?></span></div>
+        <?php endif; ?>
     <?php endif; ?>
 
     <?php if (!empty($refunds)): ?>

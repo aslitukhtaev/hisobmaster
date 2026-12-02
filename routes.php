@@ -161,6 +161,7 @@ $router->post('/customers/quick-debts', [QuickEntryController::class, 'debtsStor
 $router->post('/customers', [CustomerController::class, 'store'], ['auth', 'permission:customers', 'csrf']);
 $router->get('/customers/{id}/edit', [CustomerController::class, 'editForm'], ['auth', 'permission:customers']);
 $router->post('/customers/{id}', [CustomerController::class, 'update'], ['auth', 'permission:customers', 'csrf']);
+$router->post('/customers/{id}/debt', [CustomerController::class, 'addDebt'], ['auth', 'permission:customers', 'csrf']);
 $router->post('/customers/{id}/payment', [CustomerController::class, 'recordPayment'], ['auth', 'permission:customers', 'csrf']);
 $router->get('/customers/{id}', [CustomerController::class, 'show'], ['auth', 'permission:customers']);
 

@@ -118,6 +118,27 @@ class DebtTransaction
         return array_reverse($rows);
     }
 
+    /**
+     * What the customer owed right after this sale's debt was written down
+     * (the running balance, as in historyByCustomer()), so a receipt printed
+     * later still shows the figure it had at the till. Null when the sale
+     * left no debt row. $before is what they owed before this sale.
+     *
+     * @return array{before: float, after: float}|null
+     */
+    public static function balanceAroundSale(int $customerId, int $saleId): ?array
+    {
+        foreach (self::historyByCustomer($customerId) as $row) {
+            if ((int) $row['sale_id'] === $saleId && $row['type'] === 'qarz') {
+                $after = round((float) $row['balance_after'], 2);
+
+                return ['before' => round($after - (float) $row['amount'], 2), 'after' => $after];
+            }
+        }
+
+        return null;
+    }
+
     public static function totalDebtByShop(int $shopId): float
     {
         // Per customer, so one customer's overpayment (a negative balance)

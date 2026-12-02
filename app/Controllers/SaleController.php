@@ -10,6 +10,7 @@ use App\Core\View;
 use App\Desktop\Desktop;
 use App\Models\ActivityLog;
 use App\Models\Customer;
+use App\Models\DebtTransaction;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Refund;
@@ -389,7 +390,18 @@ class SaleController
             'refunds' => Refund::historyForSale((int) $id),
             'canRefund' => $canRefund,
             'shop' => Shop::find($shopId),
+            'debtTotals' => $this->debtTotals($sale),
         ]);
+    }
+
+    /** The customer's debt before and after a credit sale, for the receipt; null for any other sale. */
+    private function debtTotals(array $sale): ?array
+    {
+        if (empty($sale['customer_id']) || round((float) $sale['total'] - (float) $sale['paid_amount'], 2) <= 0) {
+            return null;
+        }
+
+        return DebtTransaction::balanceAroundSale((int) $sale['customer_id'], (int) $sale['id']);
     }
 
     /** The receipt alone at the paper's width — what the desktop app prints. */
@@ -410,6 +422,7 @@ class SaleController
             'payments' => Sale::payments((int) $id),
             'refunds' => Refund::historyForSale((int) $id),
             'shop' => $shop,
+            'debtTotals' => $this->debtTotals($sale),
             'paperWidth' => (int) ($shop['receipt_printer_width'] ?? 80),
         ], 'layouts/receipt-print');
     }
