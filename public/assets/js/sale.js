@@ -1132,12 +1132,32 @@
                 return;
             }
         }
+        // A second press while this one is on its way is stopped by app.js
+        // (data-sending); after its few seconds the same cart goes with the
+        // same checkout id below, so it is still one sale.
         completeBtnEl.disabled = true;
-        // Which cart this sale is: closed on the next page if the sale went through.
+        // This checkout's id: the server makes one sale per id, so the same
+        // cart sent again (double press, lost answer, reload) is never sold
+        // twice. A cart changed since gets a new one.
+        var current = activeCart();
+        var sig = checkoutSignature();
+        if (current && (!current.saleToken || current.saleSig !== sig)) {
+            current.saleToken = newSaleToken();
+            current.saleSig = sig;
+        }
+        saleTokenFieldEl.value = current ? current.saleToken : newSaleToken();
+        // Which cart this sale is: closed on the next page once the sale went through.
         persistCarts();
         try {
-            localStorage.setItem(FINISH_KEY, activeCartId);
+            localStorage.setItem(FINISH_KEY, JSON.stringify({ cart: activeCartId, token: saleTokenFieldEl.value }));
         } catch (err) { /* no storage */ }
+    });
+
+    // Back to the till from another page: never the old (already sent) page from the browser's memory.
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) {
+            window.location.reload();
+        }
     });
 
     // After a validation failure the server redirects back here with the
@@ -1275,6 +1295,27 @@
 
     function newCartId() {
         return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+    var saleTokenFieldEl = document.getElementById('sale-token-field');
+    function newSaleToken() {
+        var bytes = new Uint8Array(16);
+        if (window.crypto && window.crypto.getRandomValues) {
+            window.crypto.getRandomValues(bytes);
+        } else {
+            for (var i = 0; i < 16; i++) { bytes[i] = Math.floor(Math.random() * 256); }
+        }
+        return Array.from(bytes).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    }
+    // Everything the form sends for the sale (not the tokens): the same
+    // signature = the same checkout.
+    function checkoutSignature() {
+        var parts = [];
+        Array.prototype.forEach.call(saleFormEl.elements, function (el) {
+            if (el.name && el.name !== '_csrf' && el.name !== 'sale_token') {
+                parts.push(el.name + '=' + el.value);
+            }
+        });
+        return parts.join('&');
     }
     function activeCart() {
         return carts.find(function (c) { return c.id === activeCartId; }) || null;
@@ -1552,12 +1593,28 @@
         } catch (e) { carts = []; }
         var finishing = null;
         try {
-            finishing = localStorage.getItem(FINISH_KEY);
+            var raw = localStorage.getItem(FINISH_KEY);
             localStorage.removeItem(FINISH_KEY);
-        } catch (e) { /* no storage */ }
-        // The sale of that cart went through: it is done, the others stay.
-        if (finishing && window.HM_SALE_DONE) {
-            carts = carts.filter(function (c) { return c.id !== finishing; });
+            if (raw) {
+                // {cart, token}; an older page left just the cart's id.
+                finishing = raw.charAt(0) === '{' ? JSON.parse(raw) : { cart: raw, token: '' };
+            }
+        } catch (e) { finishing = null; }
+        // A sale went through: its cart is done, the others stay. Found by
+        // the sale's own checkout id first, so the right cart closes even when
+        // the note above was lost (another tab, another page load).
+        var done = window.HM_SALE_DONE;
+        if (done) {
+            var before = carts.length;
+            if (done.token) {
+                carts = carts.filter(function (c) { return c.saleToken !== done.token; });
+            }
+            if (carts.length === before && finishing && (!finishing.token || !done.token || finishing.token === done.token)) {
+                carts = carts.filter(function (c) { return c.id !== finishing.cart; });
+            }
+            if (carts.length !== before) {
+                soldCartRemoved = true;
+            }
         }
         if (!carts.length) {
             carts.push({ id: newCartId(), name: '', state: {} });
@@ -1568,10 +1625,13 @@
         return finishing;
     }
 
+    var soldCartRemoved = false;
     populateCustomerSelect();
     renderProducts();
-    var finishingCart = loadCarts();
-    if (Array.isArray(oldCart) && oldCart.length > 0) {
+    var finishing = loadCarts();
+    var finishingCart = finishing ? finishing.cart : null;
+    var refused = Array.isArray(oldCart) && oldCart.length > 0;
+    if (refused) {
         // The sale was refused and came back: it belongs to the cart that was being sold.
         if (finishingCart && carts.some(function (c) { return c.id === finishingCart; })) {
             activeCartId = finishingCart;
@@ -1606,4 +1666,59 @@
         saleFormEl.classList.add('show-extra');
     }
     renderCart();
+    if (soldCartRemoved) {
+        // Written now, so no other tab or later load brings the sold cart back.
+        persistCarts();
+        renderCartTabs();
+    }
+
+    // The sale is shown once: a reload of this page is an empty till, not the
+    // same "sold" note (and receipt) again.
+    if (/[?&]sold=/.test(window.location.search) && window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname);
+    }
+
+    // A sale was sent but this page isn't its answer (the connection dropped,
+    // the page was reloaded while it was on its way): ask the server whether
+    // it went through. If it did, show it as sold — cart cleared, receipt.
+    if (finishing && finishing.token && !window.HM_SALE_DONE && !refused && window.fetch) {
+        fetch('/sales/token/' + encodeURIComponent(finishing.token), { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (res) {
+                if (res && res.id) {
+                    window.location.replace('/sales/new?sold=' + encodeURIComponent(res.id));
+                }
+            })
+            .catch(function () { /* offline: the cart stays; sending it again is the same sale */ });
+    }
+
+    // The same till open in another tab: carts sold or changed there show up
+    // here too, so a sold cart can't come back from this tab's old copy.
+    window.addEventListener('storage', function (e) {
+        if (e.key !== CARTS_KEY || !e.newValue) {
+            return;
+        }
+        var saved;
+        try { saved = JSON.parse(e.newValue); } catch (err) { return; }
+        if (!saved || !Array.isArray(saved.carts)) {
+            return;
+        }
+        var mine = activeCart();
+        var stillThere = saved.carts.some(function (c) { return c.id === activeCartId; });
+        carts = saved.carts.slice(0, MAX_CARTS);
+        if (!carts.length) {
+            carts.push({ id: newCartId(), name: '', state: {} });
+        }
+        if (stillThere) {
+            // Keep what is being typed here in the open cart.
+            var here = activeCart();
+            if (here && mine) {
+                here.state = captureState();
+            }
+        } else {
+            activeCartId = carts[0].id;
+            applyState(activeCart().state);
+        }
+        renderCartTabs();
+    });
 })();

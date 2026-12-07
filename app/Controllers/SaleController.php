@@ -204,12 +204,22 @@ class SaleController
             ];
         }, Customer::allByShop($shopId));
 
-        // The sale just rung up (SaleController::store()), shown once.
+        // The sale just rung up: store() sends the till to /sales/new?sold=<id>
+        // (the page then drops ?sold from the address, so a reload doesn't
+        // show or print it again). In the address, not the session: a
+        // one-time session value could be used up by another page load and
+        // the till then neither cleared the sold cart nor printed its receipt.
+        // Only this cashier's sale of the last few minutes.
         $lastSale = null;
         $lastChange = 0.0;
-        if (isset($_SESSION['last_sale'])) {
-            $lastSale = Sale::find((int) $_SESSION['last_sale'], $shopId);
-            unset($_SESSION['last_sale']);
+        $soldId = (int) $request->input('sold', 0);
+        if ($soldId > 0) {
+            $sold = Sale::find($soldId, $shopId);
+            $createdAt = $sold !== null ? strtotime($sold['created_at'] . ' UTC') : false;
+            if ($sold !== null && (int) $sold['cashier_id'] === (int) Auth::id()
+                && $createdAt !== false && $createdAt >= time() - 900) {
+                $lastSale = $sold;
+            }
         }
         if ($lastSale !== null && (float) ($lastSale['cash_received'] ?? 0) > 0) {
             $naqdPaid = 0.0;
@@ -258,6 +268,17 @@ class SaleController
         $customerName = trim((string) $request->input('customer_name', ''));
         $customerPhone = trim((string) $request->input('customer_phone', ''));
         $priceType = $request->input('price_type') === 'wholesale' ? 'wholesale' : 'retail';
+
+        // The till's id for this checkout (sale.js): the same cart sent again
+        // — a second press, a reload while the first was still on its way, an
+        // answer lost on a bad connection — is the sale already made, never a
+        // second one (and never an error that brings the sold cart back).
+        $saleToken = strtolower(trim((string) $request->input('sale_token', '')));
+        $saleToken = preg_match('/^[0-9a-f]{32}$/', $saleToken) === 1 ? $saleToken : null;
+        if ($saleToken !== null && ($doneId = Sale::idByUuid($shopId, $saleToken)) !== null) {
+            redirect('/sales/new?sold=' . $doneId);
+        }
+
         // Optom needs the shop setting and the user's own "wholesale" permission.
         if ($priceType === 'wholesale' && (!wholesale_enabled() || !Auth::can('wholesale'))) {
             flash('error', t('wholesale_not_allowed'));
@@ -334,8 +355,12 @@ class SaleController
         }
 
         try {
-            $saleId = Sale::create($shopId, $cashierId, $items, $naqdAmount, $kartaAmount, $discount, $customerId, $qrAmount, $priceType);
+            $saleId = Sale::create($shopId, $cashierId, $items, $naqdAmount, $kartaAmount, $discount, $customerId, $qrAmount, $priceType, $saleToken);
         } catch (PDOException $e) {
+            // The same checkout, sent twice at once: the other one made it.
+            if ($saleToken !== null && ($doneId = Sale::idByUuid($shopId, $saleToken)) !== null) {
+                redirect('/sales/new?sold=' . $doneId);
+            }
             // A raw driver-level failure (e.g. a lock-contention edge case) —
             // never shown to the user verbatim, since PDOException extends
             // RuntimeException and would otherwise fall into the branch below
@@ -363,8 +388,22 @@ class SaleController
         // Straight back to an empty till for the next customer: the new-sale
         // page shows this sale once (total, change, receipt link) and, in the
         // desktop app, prints its receipt by itself — not again on a reload.
-        $_SESSION['last_sale'] = $saleId;
-        redirect('/sales/new');
+        redirect('/sales/new?sold=' . $saleId);
+    }
+
+    /**
+     * GET /sales/token/{token}: whether the till's checkout went through.
+     * The till asks when it was left with a sale it doesn't know the end of
+     * (the connection dropped, the page was reloaded meanwhile): if it did,
+     * the till shows it as sold — cart cleared, receipt printed.
+     */
+    public function byToken(Request $request, string $token): void
+    {
+        $token = strtolower($token);
+        $id = preg_match('/^[0-9a-f]{32}$/', $token) === 1 ? Sale::idByUuid((int) Auth::shopId(), $token) : null;
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['id' => $id]);
     }
 
     public function receipt(Request $request, string $id): void

@@ -69,7 +69,13 @@ class Product
 
     public static function find(int $id, int $shopId): ?array
     {
-        $stmt = Database::connect()->prepare('SELECT * FROM products WHERE id = ? AND shop_id = ?');
+        // category_name: the edit form shows it and sends it back on save; without
+        // it the field came up empty and saving the product wiped its category.
+        $stmt = Database::connect()->prepare(
+            'SELECT p.*, c.name AS category_name FROM products p
+             LEFT JOIN categories c ON c.id = p.category_id
+             WHERE p.id = ? AND p.shop_id = ?'
+        );
         $stmt->execute([$id, $shopId]);
 
         return $stmt->fetch() ?: null;

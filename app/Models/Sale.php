@@ -26,7 +26,8 @@ class Sale
         float $discount,
         ?int $customerId,
         float $qrAmount = 0.0,
-        string $priceType = 'retail'
+        string $priceType = 'retail',
+        ?string $uuid = null
     ): int {
         // 'wholesale' only when the shop has "Optom savdo" on (checked by the caller).
         $wholesale = $priceType === 'wholesale';
@@ -149,13 +150,15 @@ class Sale
             $status = 'completed';
 
             $stmt = $pdo->prepare(
-                'INSERT INTO sales (shop_id, cashier_id, customer_id, total, discount, payment_type, paid_amount, status, cash_received, receipt_no, price_type)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                'INSERT INTO sales (shop_id, cashier_id, customer_id, total, discount, payment_type, paid_amount, status, cash_received, receipt_no, price_type, uuid)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
             );
             // On a shop's computer the receipt gets that computer's own
             // number ("K2-000145"), which stays the same on the server.
             $receiptNo = Desktop::enabled() ? Desktop::nextReceiptNo() : null;
-            $stmt->execute([$shopId, $cashierId, $customerId, $total, $discount, $paymentType, $paidAmount, $status, $cashReceived, $receiptNo, $wholesale ? 'wholesale' : 'retail']);
+            // $uuid: the till's own id for this checkout (see idByUuid()); NULL
+            // lets the trigger give the sale a random one.
+            $stmt->execute([$shopId, $cashierId, $customerId, $total, $discount, $paymentType, $paidAmount, $status, $cashReceived, $receiptNo, $wholesale ? 'wholesale' : 'retail', $uuid]);
             $saleId = (int) $pdo->lastInsertId();
 
             $paymentStmt = $pdo->prepare(
@@ -225,6 +228,20 @@ class Sale
             Database::rollback($pdo);
             throw $e;
         }
+    }
+
+    /**
+     * The sale the till already rang up under this checkout id, if any: the
+     * till sends the same id again when the same cart is sent twice (a double
+     * press, a lost answer, the page reloaded mid-sale), so it is one sale.
+     */
+    public static function idByUuid(int $shopId, string $uuid): ?int
+    {
+        $stmt = Database::connect()->prepare('SELECT id FROM sales WHERE shop_id = ? AND uuid = ? LIMIT 1');
+        $stmt->execute([$shopId, $uuid]);
+        $id = $stmt->fetchColumn();
+
+        return $id === false ? null : (int) $id;
     }
 
     public static function find(int $id, int $shopId): ?array

@@ -121,6 +121,7 @@ $posIcon = static function (string $name): string {
         <form id="sale-form" method="post" action="/sales">
             <?= csrf_field() ?>
             <input type="hidden" name="cart" id="cart-field">
+            <input type="hidden" name="sale_token" id="sale-token-field" value="">
             <input type="hidden" name="price_type" id="price-type-field" value="retail">
 
             <div class="cart-totals">
@@ -256,7 +257,7 @@ if (!is_array($oldCart)) {
     window.HM_CAN_DISCOUNT = <?= $canDiscount ? 'true' : 'false' ?>;
     window.HM_CAN_PRODUCTS = <?= can('products') ? 'true' : 'false' ?>;
     window.HM_CARTS_KEY = <?= json_encode('kassiron.carts.' . (int) Auth::shopId() . '.' . (int) Auth::id(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
-    window.HM_SALE_DONE = <?= !empty($lastSale) ? 'true' : 'false' ?>;
+    window.HM_SALE_DONE = <?= !empty($lastSale) ? json_encode(['token' => (string) ($lastSale['uuid'] ?? '')], JSON_HEX_TAG | JSON_HEX_AMP) : 'null' ?>;
     window.HM_OLD_CART = <?= json_encode($oldCart, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     window.HM_OLD_SALE = {
         discount: <?= json_encode(old('discount', '0'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>,

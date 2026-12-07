@@ -147,9 +147,13 @@ class ProductController
             redirect("/products/{$id}/edit");
         }
 
-        $categoryId = $data['category'] !== ''
-            ? Category::findOrCreate($shopId, $data['category'])
-            : null;
+        // A form that didn't send the field at all keeps the product's category;
+        // only an emptied field takes it off.
+        $categoryId = match (true) {
+            $request->input('category') === null => $product['category_id'] !== null ? (int) $product['category_id'] : null,
+            $data['category'] !== '' => Category::findOrCreate($shopId, $data['category']),
+            default => null,
+        };
 
         if ($data['wholesale_price'] !== false) {
             Product::setWholesalePrice((int) $id, $shopId, $data['wholesale_price']);

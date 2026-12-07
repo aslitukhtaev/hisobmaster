@@ -8,6 +8,11 @@
 
 return [
     [
+        'date' => '2026-12-07',
+        'uz' => "Mahsulotni tahrirlab saqlaganda kategoriyasi o'chib qolishi tuzatildi. Kassa: har bir sotuvdan keyin savat tozalanadi va chek chiqadi — internet uzilib qolsa yoki sahifa qayta yuklansa ham; bir savat ikki marta sotilib qolmaydi; ikkita ochiq oynadagi savatlar bir xil bo'ladi.",
+        'ru' => 'Исправлено: при сохранении товара пропадала его категория. Касса: после каждой продажи корзина очищается и печатается чек — даже если пропал интернет или страница перезагрузилась; одна корзина не продаётся дважды; корзины в двух открытых окнах совпадают.',
+    ],
+    [
         'date' => '2026-12-02',
         'uz' => "Qarzdorlar: mijoz sahifasida endi «Qarz qo'shish» bor — mijozning hozirgi qarzi ustiga qo'shiladi. Qarzga qilingan sotuv chekida mijozning oldingi qarzi va jami qarzi chiqadi.",
         'ru' => 'Должники: на странице клиента появилась кнопка «Добавить долг» — сумма прибавляется к текущему долгу. В чеке продажи в долг печатаются прежний и общий долг клиента.',

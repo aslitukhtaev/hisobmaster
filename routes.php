@@ -149,6 +149,7 @@ $router->post('/sales', [SaleController::class, 'store'], ['auth', 'permission:s
 // as if it were a sale id.
 $router->get('/sales/shift-report', [SaleController::class, 'shiftReport'], ['auth', 'permission:sales']);
 $router->get('/sales/export', [SaleController::class, 'exportCsv'], ['auth', 'permission:sales']);
+$router->get('/sales/token/{token}', [SaleController::class, 'byToken'], ['auth', 'permission:sales']);
 $router->get('/sales/{id}/refund', [SaleController::class, 'refundForm'], ['auth', 'permission:sales']);
 $router->get('/sales/{id}/print', [SaleController::class, 'printReceipt'], ['auth', 'permission:sales']);
 $router->post('/sales/{id}/refund', [SaleController::class, 'refundStore'], ['auth', 'permission:sales', 'csrf']);
